@@ -158,14 +158,27 @@ html,body{height:100%;font-family:'Noto Sans KR',sans-serif;background:var(--bg)
 /* Mobile */
 @media(max-width:768px){
   #main{flex-direction:column}
-  #panel{width:100%;min-width:0;height:55vh}
-  #map-wrap{height:45vh}
-  .card-name{max-width:120px}
-  #header{flex-wrap:wrap;gap:8px}
+  #panel{width:100%!important;min-width:0!important;height:100%!important;border-right:none}
+  #map-wrap{display:none}
+  #map-toggle{display:none}
+  .card-name{max-width:180px}
+  .card{padding:10px;gap:10px}
+  .card-img{width:60px;height:60px}
+  #header{flex-wrap:wrap;gap:6px;padding:8px 12px}
+  #header h1{font-size:16px}
   #header .sub{display:none}
   #h-search{width:100%;order:3}
-  #q{flex:1;width:auto}
-  #map-toggle{display:block;position:fixed;bottom:16px;right:16px;z-index:999;background:var(--accent);color:#0f172a;border:none;border-radius:50%;width:48px;height:48px;font-size:20px;cursor:pointer;box-shadow:0 4px 15px rgba(0,0,0,.3)}
+  #q{flex:1;width:auto;font-size:14px;padding:10px 12px}
+  .sbtn{padding:8px 10px}
+  #region-tabs .rtab{padding:10px 6px;font-size:13px}
+  #sub-select{font-size:14px;padding:10px 12px}
+  #genres{gap:4px;padding:6px 10px}
+  .gbtn{padding:6px 10px;font-size:11px}
+  #filters{padding:6px 10px}
+  .sec-head{font-size:13px;padding:8px 6px 4px}
+  .card-scores{font-size:11px}
+  #stats{font-size:12px;padding:6px 10px}
+  #ac{right:0}
 }
 @media(min-width:769px){#map-toggle{display:none}}
 </style>
@@ -414,6 +427,7 @@ var curCity="",curDistrict="";
 var curZoneCities=[];
 
 // ===== INIT =====
+var mapReady=false;
 window.addEventListener("DOMContentLoaded",function(){
   try{
     store=new Store(D);
@@ -422,18 +436,25 @@ window.addEventListener("DOMContentLoaded",function(){
     document.getElementById("cnt-m").textContent=mc.toLocaleString();
     document.getElementById("cnt-p").textContent=pc.toLocaleString();
     document.getElementById("h-stat").textContent=store.recs.length.toLocaleString()+"곳 분석";
-    initMap();
-    initSearch();
-    initRegionNav();
-    initRadius();
-    initGenres();
-    initRoulette();
-    initResultsDelegate();
-    initMobileToggle();
-    initSpecialFilters();
-  }catch(err){
-    console.error("Init error:",err);
-    document.getElementById("results").innerHTML='<div style="padding:40px;text-align:center;color:var(--byeolo)">초기화 오류: '+err.message+'</div>';
+  }catch(err){console.error("Data init error:",err)}
+  // 지도: 실패해도 나머지 동작
+  try{initMap();mapReady=true}catch(e){console.warn("Map unavailable:",e.message)}
+  try{initSearch()}catch(e){console.error("Search init:",e)}
+  try{initRegionNav()}catch(e){console.error("RegionNav init:",e)}
+  try{initRadius()}catch(e){console.error("Radius init:",e)}
+  try{initGenres()}catch(e){console.error("Genres init:",e)}
+  try{initRoulette()}catch(e){console.error("Roulette init:",e)}
+  try{initResultsDelegate()}catch(e){console.error("Results init:",e)}
+  try{initMobileToggle()}catch(e){console.error("MobileToggle init:",e)}
+  try{initSpecialFilters()}catch(e){console.error("Filters init:",e)}
+  // 지도 없으면 패널 전체 폭
+  if(!mapReady){
+    var mw=document.getElementById("map-wrap");
+    var mt=document.getElementById("map-toggle");
+    if(mw)mw.style.display="none";
+    if(mt)mt.style.display="none";
+    var p=document.getElementById("panel");
+    if(p){p.style.width="100%";p.style.minWidth="0";p.style.height="calc(100vh - 50px)"}
   }
 });
 
@@ -470,6 +491,7 @@ function mkIcon(verdict){
 
 var MAX_MARKERS=500;
 function updateMap(results){
+  if(!mapReady)return;
   cluster.clearLayers();
   if(circle){map.removeLayer(circle);circle=null}
   if(centerMarker){map.removeLayer(centerMarker);centerMarker=null}
@@ -825,9 +847,9 @@ function initResultsDelegate(){
       if(body)body.classList.toggle("collapsed");
       return;
     }
-    // Card click -> map zoom + uncluster + popup
+    // Card click -> map zoom + uncluster + popup (map이 있을 때만)
     var card=e.target.closest(".card");
-    if(card&&card.id&&card.id.startsWith("c-")){
+    if(card&&card.id&&card.id.startsWith("c-")&&mapReady){
       var idx=parseInt(card.id.substring(2));
       cluster.eachLayer(function(m){
         if(m.recordIdx===idx){
@@ -840,12 +862,14 @@ function initResultsDelegate(){
 
 // ===== MOBILE TOGGLE =====
 function initMobileToggle(){
+  if(!document.getElementById("map-toggle"))return;
   document.getElementById("map-toggle").addEventListener("click",function(){
+    if(!mapReady)return;
     var mw=document.getElementById("map-wrap");
     var p=document.getElementById("panel");
     if(mw.style.display==="none"){mw.style.display="";p.style.display="none"}
     else{mw.style.display="none";p.style.display=""}
-    setTimeout(function(){map.invalidateSize()},100);
+    setTimeout(function(){if(mapReady)map.invalidateSize()},100);
   });
 }
 
@@ -1063,7 +1087,7 @@ function initRoulette(){
         detailEl.innerHTML=wd.cat+' &#xB7; &#x2B50;'+wd.kr+' &#xB7; Gold '+wd.gp+'% ('+wd.gc+'명)<br>'+wd.addr;
         linkEl.href=kakaoUrl(wd.id);
         linkEl.style.display="inline-block";
-        map.setView([wd.lat,wd.lon],16,{animate:true});
+        if(mapReady)map.setView([wd.lat,wd.lon],16,{animate:true});
       }
     },80);
   });
